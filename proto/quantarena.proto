@@ -1,0 +1,90 @@
+syntax = "proto3";
+package quantarena.v1;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "quantarena/proto/v1";
+
+// ─── Order Types ─────────────────────────────────────────────────
+enum Side { BUY = 0; SELL = 1; }
+enum OrderType { LIMIT = 0; MARKET = 1; CANCEL = 2; }
+enum OrderStatus { PENDING = 0; ACKNOWLEDGED = 1; FILLED = 2; PARTIAL_FILL = 3; REJECTED = 4; CANCELLED = 5; ERROR = 6; }
+
+message Order {
+  string id = 1;
+  Side side = 2;
+  OrderType type = 3;
+  double price = 4;
+  int64 quantity = 5;
+  int64 timestamp_ns = 6;
+  string bot_id = 7;
+  string cancel_order_id = 8;
+}
+
+message OrderResponse {
+  string order_id = 1;
+  OrderStatus status = 2;
+  double fill_price = 3;
+  int64 fill_quantity = 4;
+  int64 timestamp_ns = 5;
+  string error_message = 6;
+}
+
+// ─── Telemetry ───────────────────────────────────────────────────
+message TelemetryEvent {
+  string benchmark_id = 1;
+  string bot_id = 2;
+  double latency_ms = 3;
+  OrderType order_type = 4;
+  OrderStatus status = 5;
+  int64 timestamp_ns = 6;
+}
+
+message MetricsSnapshot {
+  string benchmark_id = 1;
+  double elapsed_sec = 2;
+  LatencyMetrics latency = 3;
+  ThroughputMetrics throughput = 4;
+  OrderMetrics orders = 5;
+  double error_rate = 6;
+}
+
+message LatencyMetrics {
+  int64 count = 1;
+  double min_ms = 2;
+  double max_ms = 3;
+  double mean_ms = 4;
+  double p50_ms = 5;
+  double p90_ms = 6;
+  double p99_ms = 7;
+  double p999_ms = 8;
+}
+
+message ThroughputMetrics {
+  int64 current_tps = 1;
+  int64 peak_tps = 2;
+  int64 total_requests = 3;
+}
+
+message OrderMetrics {
+  int64 sent = 1;
+  int64 acknowledged = 2;
+  int64 filled = 3;
+  int64 rejected = 4;
+  int64 cancelled = 5;
+}
+
+// ─── Services ────────────────────────────────────────────────────
+service BenchmarkService {
+  rpc SubmitOrder(Order) returns (OrderResponse);
+  rpc StreamOrders(stream Order) returns (stream OrderResponse);
+}
+
+service TelemetryService {
+  rpc RecordEvent(TelemetryEvent) returns (google.protobuf.Empty);
+  rpc StreamMetrics(MetricsRequest) returns (stream MetricsSnapshot);
+}
+
+message MetricsRequest {
+  string benchmark_id = 1;
+}

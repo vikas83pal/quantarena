@@ -1,0 +1,108 @@
+# QuantArena — Local Development Stack
+# Usage: docker-compose up -d
+
+version: '3.9'
+
+services:
+  # ─── API Gateway ───────────────────────────────────────────────
+  gateway:
+    build:
+      context: ./server
+      dockerfile: ../infra/docker/Dockerfile.gateway
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CORS_ORIGIN=http://localhost:5173
+      - NODE_ENV=production
+      - DOCKER_SOCKET=/var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - submission-data:/app/uploads
+    depends_on:
+      - redis
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+
+  # ─── Frontend Dashboard ────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infra/docker/Dockerfile.frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+  # ─── Redis (Metrics Streaming + Pub/Sub) ───────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ─── TimescaleDB (Historical Telemetry) ────────────────────────
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: quantarena
+      POSTGRES_USER: qa_admin
+      POSTGRES_PASSWORD: qa_secret_2026
+    volumes:
+      - timescale-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  # ─── Redpanda (Event Streaming — Kafka-compatible) ─────────────
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command:
+      - redpanda start
+      - --smp 1
+      - --memory 512M
+      - --overprovisioned
+      - --node-id 0
+      - --kafka-addr 0.0.0.0:9092
+      - --advertise-kafka-addr redpanda:9092
+    ports:
+      - "9092:9092"
+      - "9644:9644"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  timescale-data:
+  redpanda-data:
+  submission-data:
+
+networks:
+  default:
+    name: quantarena-net

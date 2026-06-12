@@ -1,0 +1,24 @@
+{
+  "name": "quantarena-server",
+  "version": "1.0.0",
+  "description": "QuantArena — Distributed Benchmarking Platform Backend",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test src/**/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0",
+    "multer": "^1.4.5-lts.1",
+    "dockerode": "^4.0.2",
+    "ioredis": "^5.4.1",
+    "uuid": "^10.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "pino": "^9.4.0",
+    "pino-pretty": "^11.2.2"
+  }
+}
